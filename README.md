@@ -11,7 +11,7 @@
 
 This repository contains code, CHTC submission files, and simulation results from my master's capstone project under the supervision of Dr. Markus Brauer at the University of Wisconsin–Madison.
 
-The broader goal of this project is to investigate the statistical properties of 2-1-1 multilevel mediation models using Monte Carlo simulation in R. The project has progressed from introductory correlation and latent-variable simulations to development of the data-generating process for the full 2-1-1 mediation study.
+The broader goal of this project is to investigate the statistical properties of 2-1-1 multilevel mediation models using Monte Carlo simulation in R. The project has progressed from introductory correlation and latent-variable simulations to development of the data-generating, sampling, and initial analysis framework for the full 2-1-1 mediation study.
 
 Simulations are run using R and the University of Wisconsin Center for High Throughput Computing (CHTC), which allows computationally intensive simulation conditions to be distributed across separate jobs.
 
@@ -27,7 +27,7 @@ The primary objectives of this project are to:
 * Scale simulations using parallel computing through CHTC.
 * Develop a data-generating model for 2-1-1 multilevel mediation.
 * Evaluate estimation of the between-classroom mediation effect across simulation conditions.
-* Implement and compare the appropriate mediation estimation approaches.
+* Compare classroom-average regression and wide-format SEM estimation approaches.
 
 ---
 
@@ -62,7 +62,7 @@ The 24-condition simulation was run both as a single CHTC job and as 24 separate
 
 ### 3. 2-1-1 Mediation Simulation
 
-The current phase of the project focuses on the full 2-1-1 mediation data-generating process.
+The current phase of the project focuses on the full 2-1-1 mediation simulation.
 
 Each simulated population contains:
 
@@ -105,7 +105,7 @@ A sampling workflow has also been implemented to draw samples of:
 
 Because each classroom contains five students, these correspond to samples of 250, 500, and 1,000 student observations.
 
-The next phase is to finalize and implement the analysis model applied to each sampled dataset.
+The analysis workflow has now been implemented for individual sampled datasets using both classroom-average regression and a wide-format latent-variable SEM in `lavaan`. The wide-format SEM estimates paths `a`, `b`, and `c'`, along with the indirect effect, and includes equality constraints for the understood loadings, grade loadings, and paired residual covariances.
 
 ---
 
@@ -123,7 +123,8 @@ capstone-simulation/
 │   ├── mediation_211_pop_validation.csv
 │   ├── mediation_211_pop_validation_baseline.csv
 │   ├── mediation_211_pop_validation_within05.csv
-│   └── mediation_211_sample50_preview.csv
+│   ├── mediation_211_sample50_preview.csv
+│   └── mediation_211_sample200_preview.csv
 │
 ├── .gitignore
 │
@@ -158,6 +159,9 @@ capstone-simulation/
 ├── mediation_211_sampling.R
 │   └── Draws samples of 50, 100, or 200 classrooms
 │
+├── mediation_211_analysis.qmd
+│   └── Implements classroom-average regression and wide-format lavaan analysis
+│
 └── README.md
 ```
 
@@ -174,7 +178,10 @@ capstone-simulation/
 * ✅ Population parameters validated
 * ✅ Full 160-condition population parameter grid created
 * ✅ Sampling workflow completed for 50, 100, and 200 classrooms
-* ⏳ Analysis model for sampled 2-1-1 datasets to be finalized
+* ✅ Classroom-average regression analysis implemented
+* ✅ Wide-format latent-variable SEM implemented in `lavaan`
+* ✅ Initial N = 200 diagnostic model successfully converged
+* ⏳ Repeated-sampling analysis workflow to be implemented
 
 ---
 
@@ -234,6 +241,12 @@ Generate example samples:
 Rscript mediation_211_sampling.R
 ```
 
+The individual sample analysis workflow is contained in:
+
+```text
+mediation_211_analysis.qmd
+```
+
 Simulation summary and validation files are stored in the `results/` directory.
 
 ---
@@ -242,6 +255,7 @@ Simulation summary and validation files are stored in the `results/` directory.
 
 * R
 * tidyverse
+* lavaan
 * MASS
 * HTCondor
 * Apptainer
@@ -253,14 +267,14 @@ Simulation summary and validation files are stored in the `results/` directory.
 
 ## Next Steps
 
-The data-generating and sampling components of the 2-1-1 mediation simulation are now in place.
+The population-generation, sampling, and single-sample analysis components of the 2-1-1 mediation simulation are now in place.
 
 The next steps are to:
 
-* Finalize the analysis model applied to each sampled dataset.
-* Implement the appropriate path analytic/SEM approach in R.
-* Determine which parameter estimates and simulation performance measures will be retained.
+* Convert the single-sample analysis workflow into a reusable analysis function.
+* Repeatedly draw and analyze samples from a single population condition.
+* Compare classroom-average regression and wide-format SEM estimates of the between-classroom `b` effect.
 * Integrate repeated sampling and model estimation across the 160 population conditions and three sample sizes.
 * Scale the full simulation through CHTC.
-* Evaluate recovery and bias in the estimated between-classroom mediation effect.
-* Summarize and interpret the simulation results for the capstone manuscript.
+* Evaluate parameter recovery, bias, and model convergence.
+* Summarize and interpret results for the capstone manuscript.
