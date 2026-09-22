@@ -54,8 +54,18 @@ cat("50 classrooms:", dim(sample_50), "\n")
 cat("100 classrooms:", dim(sample_100), "\n")
 cat("200 classrooms:", dim(sample_200), "\n")
 
+
+# Double-check 200-classroom sample
+cat(
+  "Number of classrooms:",
+  n_distinct(sample_200$classroom_id),
+  "\n"
+)
+
+print(names(sample_200))
+
 # Save example sample
-sample_50 |>
+sample_200 |>
   write_csv(
-    "results/mediation_211_sample50_preview.csv"
+    "results/mediation_211_sample200_preview.csv"
   )

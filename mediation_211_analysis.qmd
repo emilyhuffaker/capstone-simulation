@@ -1,0 +1,267 @@
+---
+title: "mediation_211_analysis"
+author: "emily Huffaker"
+date: "`r lubridate::today()`"
+format: 
+  html:
+    toc: true 
+    toc_depth: 4
+    embed-resources: true
+editor_options: 
+  chunk_output_type: console
+---
+
+# 2-1-1 Mediation Analysis
+# Data-analysis stage
+```{r}
+library(tidyverse)
+library(lavaan)
+```
+
+# Read sample data
+```{r}
+project_dir <- "/Users/emilyhuffaker/Documents/Capstone-Simulation"
+
+path_data <- file.path(
+  project_dir,
+  "results",
+  "mediation_211_sample200_preview.csv"
+)
+
+d <- read_csv(
+  path_data,
+  show_col_types = FALSE
+)
+
+
+# Check long-format sample
+cat("Long-format sample dimensions:", dim(d), "\n")
+print(names(d))
+```
+
+# Convert sample from long to wide format
+```{r}
+dc_wide <- d |>
+  select(
+    classroom_id,
+    student_id,
+    cond,
+    student_understood,
+    grade
+  ) |>
+  pivot_wider(
+    id_cols = c(classroom_id, cond),
+    names_from = student_id,
+    values_from = c(student_understood, grade),
+    names_glue = "{.value}_{student_id}"
+  ) |>
+  rename(
+    underst1 = student_understood_1,
+    underst2 = student_understood_2,
+    underst3 = student_understood_3,
+    underst4 = student_understood_4,
+    underst5 = student_understood_5,
+    gradest1 = grade_1,
+    gradest2 = grade_2,
+    gradest3 = grade_3,
+    gradest4 = grade_4,
+    gradest5 = grade_5
+  )
+```
+
+
+# Create classroom average scores
+```{r}
+dc <- dc_wide |>
+  mutate(
+    understood_total = rowMeans(
+      cbind(
+        underst1,
+        underst2,
+        underst3,
+        underst4,
+        underst5
+      )
+    ),
+
+    grade_total = rowMeans(
+      cbind(
+        gradest1,
+        gradest2,
+        gradest3,
+        gradest4,
+        gradest5
+      )
+    ),
+
+    understood_total_z = as.numeric(scale(understood_total)),
+    grade_total_z = as.numeric(scale(grade_total)),
+
+    cond_c = cond - mean(cond)
+  )
+```
+
+# Regression using classroom average scores
+```{r}
+average_model <- lm(
+  grade_total ~ understood_total,
+  data = dc
+)
+
+summary(average_model)
+
+
+# Unstandardized regression coefficient
+average_b_unstandardized <- coef(
+  average_model
+)["understood_total"]
+
+
+# Standardized regression
+average_model_standardized <- lm(
+  grade_total_z ~ understood_total_z,
+  data = dc
+)
+
+summary(average_model_standardized)
+
+
+# Standardized regression coefficient
+average_b_standardized <- coef(
+  average_model_standardized
+)["understood_total_z"]
+
+
+# Display both coefficients
+average_results <- tibble(
+  method = "Classroom average regression",
+  unstandardized_b = average_b_unstandardized,
+  standardized_b = average_b_standardized
+)
+
+print(average_results)
+```
+
+# Prepare condition variable for lavaan
+```{r}
+
+dc <- dc_wide |>
+  mutate(
+    cond_c = cond - mean(cond)
+  )
+```
+
+# Wide-format latent variable model
+```{r}
+path_model <- '
+
+  # Measurement model
+  under_factor =~ d*underst1 + d*underst2 + d*underst3 + d*underst4 + d*underst5
+
+  grade_factor =~ e*gradest1 + e*gradest2 + e*gradest3 + e*gradest4 + e*gradest5
+
+  # Structural model
+  under_factor ~ a*cond_c
+
+  grade_factor ~ cprime*cond_c + b*under_factor
+
+  # Paired residual covariances
+  underst1 ~~ gradest1
+  underst2 ~~ gradest2
+  underst3 ~~ gradest3
+  underst4 ~~ gradest4
+  underst5 ~~ gradest5
+
+  # Indirect effect
+  ind := a*b
+
+'
+```
+
+# Fit lavaan model
+```{r}
+
+fit_sample <- sem(
+  path_model,
+  data = dc,
+  std.lv = TRUE
+)
+
+
+# Check whether model converged
+cat(
+  "Lavaan converged:",
+  lavInspect(fit_sample, "converged"),
+  "\n"
+)
+
+
+# Full model results
+summary(
+  fit_sample,
+  standardized = TRUE,
+  fit.measures = TRUE,
+  rsquare = TRUE
+)
+```
+
+# Extract important lavaan parameters
+```{r}
+
+lavaan_results <- parameterEstimates(
+  fit_sample,
+  standardized = TRUE
+) |>
+  filter(
+    label %in% c(
+      "a",
+      "b",
+      "cprime",
+      "ind"
+    )
+  ) |>
+  select(
+    lhs,
+    op,
+    rhs,
+    label,
+    est,
+    se,
+    pvalue,
+    std.all
+  )
+
+print(lavaan_results)
+```
+
+
+# Save wide-format sample and results
+```{r}
+
+write_csv(
+  dc_wide,
+  file.path(
+    project_dir,
+    "results",
+    "mediation_211_sample50_wide.csv"
+  )
+)
+
+write_csv(
+  average_results,
+  file.path(
+    project_dir,
+    "results",
+    "mediation_211_sample50_average_results.csv"
+  )
+)
+
+write_csv(
+  lavaan_results,
+  file.path(
+    project_dir,
+    "results",
+    "mediation_211_sample50_lavaan_results.csv"
+  )
+)
+```
