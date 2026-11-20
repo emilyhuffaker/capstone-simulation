@@ -138,61 +138,16 @@ See [`part_b_480/README.md`](part_b_480/README.md) for the generating equations,
 
 ## Repository Structure
 
-The current Part B workflow and results are linked above. The earlier simulation files are organized as follows:
+| Location | Contents |
+| --- | --- |
+| [`early_exercises/`](early_exercises/) | Introductory correlation and latent-variable scripts, notebooks, and CHTC configuration files |
+| [`mediation_211/`](mediation_211/) | Earlier population-generation, sampling, and individual-sample mediation analysis |
+| [`part_b_480/`](part_b_480/README.md) | Scripts and submit files used for the completed 480-condition study |
+| [`results/early_exercises/`](results/early_exercises/) | Saved correlation and latent-variable summaries |
+| [`results/mediation_211/`](results/mediation_211/) | Earlier mediation previews, validation files, and analysis results |
+| [`results/part_b_480/`](results/part_b_480/) | Completed Part B CSV summary and Excel overview |
 
-```text
-capstone-simulation/
-│
-├── results/
-│   ├── correlation_simulation_summary.csv
-│   ├── correlation_simulation_parallel_summary.csv
-│   ├── simulation_latentvariable_summary.csv
-│   ├── latentvariable_across_24cond_summary.csv
-│   ├── latentvariable_across_24cond_parallel_summary.csv
-│   ├── mediation_211_pop_validation.csv
-│   ├── mediation_211_pop_validation_baseline.csv
-│   ├── mediation_211_pop_validation_within05.csv
-│   ├── mediation_211_sample50_preview.csv
-│   └── mediation_211_sample200_preview.csv
-│
-├── .gitignore
-│
-├── First Simulations.qmd
-│
-├── correlation_simulation.R
-├── correlation_simulation.sub
-├── capstone_simulation.def
-│
-├── correlation_simulation_parallel.R
-├── correlation_simulation_parallel.sub
-├── correlation_conditions.txt
-├── correlation_parallel.def
-├── correlation_parallel_combine.R
-│
-├── latent_variable_simulation.R
-├── latentvariable_across_24cond.R
-├── latentvariable_across_24cond.sub
-├── latentvariable_across_24cond.def
-├── latentvariable_across_24cond_parallel.R
-├── latentvariable_across_24cond_parallel.sub
-├── latentvariable_24cond_conditions.txt
-├── latentvariable_across_24cond_parallel.def
-├── latentvariable_across_24cond_parallel_combine.R
-│
-├── mediation_211_pop.R
-│   └── Generates and validates an initial 2-1-1 mediation population
-│
-├── mediation_211_populations.R
-│   └── Defines the 160 population parameter combinations
-│
-├── mediation_211_sampling.R
-│   └── Draws samples of 50, 100, or 200 classrooms
-│
-├── mediation_211_analysis.qmd
-│   └── Implements classroom-average regression and wide-format lavaan analysis
-│
-└── README.md
-```
+Open `Capstone-Simulation.Rproj` from the repository root for local work.
 
 ---
 
@@ -219,67 +174,37 @@ capstone-simulation/
 
 ## Reproducing the Simulations
 
-### Correlation Simulation
+### Earlier Correlation and Latent-Variable Exercises
+
+Run these scripts from `early_exercises/`; their original local output filenames are retained. The saved summaries are organized separately under `results/early_exercises/`.
 
 ```bash
+cd early_exercises
 Rscript correlation_simulation.R
-condor_submit correlation_simulation.sub
-```
-
-For the parallel version:
-
-```bash
-condor_submit correlation_simulation_parallel.sub
-Rscript correlation_parallel_combine.R
-```
-
-### Latent-Variable Simulation
-
-```bash
 Rscript latent_variable_simulation.R
-```
-
-For the 24-condition simulation:
-
-```bash
 Rscript latentvariable_across_24cond.R
-condor_submit latentvariable_across_24cond.sub
+cd ..
 ```
 
-For the parallel version:
+The parallel correlation submit file and combiner also run from `early_exercises/`. CHTC execution requires the external container images. The historical single-job correlation submit file references `exercise_06_chtc_simulation.R`, a filename not tracked in this repository; it needs adjustment to use the tracked script before reuse. Submit files and combiners for the historical latent-variable runs are not all tracked here.
+
+### Earlier 2-1-1 Mediation Framework
+
+Run these commands from the repository root. The sampling script sources the population script, so running it also generates the population.
 
 ```bash
-condor_submit latentvariable_across_24cond_parallel.sub
-Rscript latentvariable_across_24cond_parallel_combine.R
+Rscript mediation_211/mediation_211_pop.R
+Rscript mediation_211/mediation_211_populations.R
+Rscript mediation_211/mediation_211_sampling.R
 ```
 
-### 2-1-1 Mediation Simulation
-
-Generate and validate the initial population:
+The analysis notebook is [`mediation_211/mediation_211_analysis.qmd`](mediation_211/mediation_211_analysis.qmd). It reads and writes files under `results/mediation_211/` and can be rendered from the root with:
 
 ```bash
-Rscript mediation_211_pop.R
+quarto render mediation_211/mediation_211_analysis.qmd
 ```
 
-Create the 160-condition parameter grid:
-
-```bash
-Rscript mediation_211_populations.R
-```
-
-Generate example samples:
-
-```bash
-Rscript mediation_211_sampling.R
-```
-
-The individual sample analysis workflow is contained in:
-
-```text
-mediation_211_analysis.qmd
-```
-
-Simulation summary and validation files are stored in the `results/` directory.
+These earlier scripts generate large populations; reorganizing the repository does not require rerunning them. Their statistical calculations are unchanged.
 
 ### Completed Part B Study
 

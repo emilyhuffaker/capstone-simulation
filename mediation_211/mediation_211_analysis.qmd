@@ -20,11 +20,12 @@ library(lavaan)
 
 # Read sample data
 ```{r}
-project_dir <- "/Users/emilyhuffaker/Documents/Capstone-Simulation"
+# Works from the project root or this notebook's folder.
+project_dir <- if (file.exists("Capstone-Simulation.Rproj")) "." else ".."
 
 path_data <- file.path(
   project_dir,
-  "results",
+  "results", "mediation_211",
   "mediation_211_sample200_preview.csv"
 )
 
@@ -242,7 +243,7 @@ write_csv(
   dc_wide,
   file.path(
     project_dir,
-    "results",
+    "results", "mediation_211",
     "mediation_211_sample50_wide.csv"
   )
 )
@@ -251,7 +252,7 @@ write_csv(
   average_results,
   file.path(
     project_dir,
-    "results",
+    "results", "mediation_211",
     "mediation_211_sample50_average_results.csv"
   )
 )
@@ -260,7 +261,7 @@ write_csv(
   lavaan_results,
   file.path(
     project_dir,
-    "results",
+    "results", "mediation_211",
     "mediation_211_sample50_lavaan_results.csv"
   )
 )

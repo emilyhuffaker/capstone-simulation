@@ -1,6 +1,6 @@
 library(tidyverse)
 
-source("mediation_211_pop.R")
+source("mediation_211/mediation_211_pop.R")
 
 set.seed(9499)
 
@@ -67,5 +67,5 @@ print(names(sample_200))
 # Save example sample
 sample_200 |>
   write_csv(
-    "results/mediation_211_sample200_preview.csv"
+    "results/mediation_211/mediation_211_sample200_preview.csv"
   )

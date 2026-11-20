@@ -1,6 +1,6 @@
 # Part B: fixed within-classroom slope study
 
-This folder contains the scripts and submit files used for the completed 480-condition CHTC study. The combined results are in [`../results/part_b_480/`](../results/part_b_480/). The earlier loading-varying workflow remains in the repository's root-level `mediation_211_*` files.
+This folder contains the scripts and submit files used for the completed 480-condition CHTC study. The combined results are in [`../results/part_b_480/`](../results/part_b_480/). The earlier loading-varying workflow remains in the [`../mediation_211/`](../mediation_211/) folder.
 
 ## Design
 

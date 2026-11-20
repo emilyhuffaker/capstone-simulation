@@ -190,7 +190,7 @@ validation_summary <- tibble(
 
 write_csv(
   validation_summary,
-  "results/mediation_211_pop_validation.csv"
+  "results/mediation_211/mediation_211_pop_validation.csv"
 )
 
 print(validation_summary)
@@ -198,5 +198,5 @@ print(validation_summary)
 population |>
   filter(classroom_id <= 3) |>
   write_csv(
-    "results/mediation_211_pop_preview.csv"
+    "results/mediation_211/mediation_211_pop_preview.csv"
   )
