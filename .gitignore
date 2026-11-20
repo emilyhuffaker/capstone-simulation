@@ -10,3 +10,16 @@
 
 # macOS
 .DS_Store
+
+# Large CHTC dependencies and generated population/replicate data
+*.sif
+*.rds
+*.RDS
+part_b_Rlibs.tar.gz
+
+# Working Part B outputs; the combined results are tracked in results/part_b_480/
+part_b_480/logs/
+part_b_480/*_summary_*.csv
+part_b_480/*_session_*.txt
+part_b_480/sheet2_results.csv
+part_b_480/sheet2_paste.tsv

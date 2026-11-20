@@ -11,9 +11,11 @@
 
 This repository contains code, CHTC submission files, and simulation results from my master's capstone project under the supervision of Dr. Markus Brauer at the University of Wisconsin–Madison.
 
-The broader goal of this project is to investigate the statistical properties of 2-1-1 multilevel mediation models using Monte Carlo simulation in R. The project has progressed from introductory correlation and latent-variable simulations to development of the data-generating, sampling, and initial analysis framework for the full 2-1-1 mediation study.
+The broader goal of this project is to investigate the statistical properties of 2-1-1 multilevel mediation models using Monte Carlo simulation in R. The project has progressed from introductory correlation and latent-variable simulations to a completed Part B repeated-sampling study across 480 conditions, with 5,000 repetitions per condition.
 
 Simulations are run using R and the University of Wisconsin Center for High Throughput Computing (CHTC), which allows computationally intensive simulation conditions to be distributed across separate jobs.
+
+The latest Part B scripts are in [`part_b_480/`](part_b_480/README.md). The completed [CSV summary](results/part_b_480/simulation_summary_480.csv) and [Excel overview](results/part_b_480/Simulation_Overview_480_completed.xlsx) are in `results/part_b_480/`. Interpretation is under review, including bias and variability in the low-ICC conditions.
 
 ---
 
@@ -60,9 +62,9 @@ The 24-condition simulation was run both as a single CHTC job and as 24 separate
 
 ---
 
-### 3. 2-1-1 Mediation Simulation
+### 3. Initial 2-1-1 Mediation Framework
 
-The current phase of the project focuses on the full 2-1-1 mediation simulation.
+The initial framework developed the population-generation, sampling, and individual-sample analysis steps for the 2-1-1 mediation simulation. These earlier scripts remain in the repository.
 
 Each simulated population contains:
 
@@ -88,7 +90,7 @@ The primary target of the simulation is the recovery of the between-classroom `b
 
 The initial population-generating process has been validated by comparing the known population parameters with estimates recovered from the generated data.
 
-The full design contains 160 population conditions:
+This earlier parameter grid contains 160 population conditions:
 
 * `a`: 0.2 or 0.5
 * `c'`: 0 or 0.5
@@ -109,7 +111,34 @@ The analysis workflow has now been implemented for individual sampled datasets u
 
 ---
 
+### 4. Completed Part B Repeated-Sampling Study
+
+The latest study retains the fixed within-classroom slope structure and uses a revised grid with both factor loadings fixed at 1. It varies:
+
+| Parameter | Values |
+| --- | --- |
+| Condition to classroom support, `a` | .2, .5 |
+| Classroom support to classroom grades, `b` | .2, .5 |
+| Direct condition effect, `c'` | 0, .5 |
+| Within-classroom slope, `f` | -.2, 0, .2, .5, .8 |
+| Mediator ICC input | .05, .10, .20, .30 |
+| Sampled classrooms | 50, 100, 200 |
+
+There are 160 generating populations of 100,000 classrooms, with five students per classroom. Each population is sampled at all three classroom sample sizes. The completed run used 5,000 repetitions for each of the 480 combinations, producing 2,400,000 sampled datasets. Each dataset was analyzed with classroom-average regression and a wide-format latent-variable model.
+
+The grade equation uses students' deviations from the true classroom support score. The latent model includes paired residual covariances between each student's support and grade scores, equal residual variances within score type, and loadings fixed at 1. Models are fitted with `std.lv = FALSE`; standardized estimates are extracted from the same fits using `Std.all`.
+
+The results include means and empirical SDs for the regression estimate of `b` and for latent-model `a`, `b`, and `ab` in raw and standardized units. Fit counts are retained in the CSV. Latent-model averages use only fits that converge, pass the post-fit admissibility check, and return finite estimates.
+
+The ICC inputs describe variation after accounting for experimental condition. Adding the condition effects changes the overall, unconditional ICCs. The completed results do not establish unbiasedness in every condition: some low-ICC settings retain substantial bias and variability.
+
+See [`part_b_480/README.md`](part_b_480/README.md) for the generating equations, fit rules, environment requirements, and run instructions.
+
+---
+
 ## Repository Structure
+
+The current Part B workflow and results are linked above. The earlier simulation files are organized as follows:
 
 ```text
 capstone-simulation/
@@ -176,12 +205,15 @@ capstone-simulation/
 * ✅ 24-condition simulation successfully run as 24 parallel CHTC jobs
 * ✅ Initial 2-1-1 mediation population-generating process completed
 * ✅ Population parameters validated
-* ✅ Full 160-condition population parameter grid created
+* ✅ Initial 160-condition population parameter grid created
 * ✅ Sampling workflow completed for 50, 100, and 200 classrooms
 * ✅ Classroom-average regression analysis implemented
 * ✅ Wide-format latent-variable SEM implemented in `lavaan`
 * ✅ Initial N = 200 diagnostic model successfully converged
-* ⏳ Repeated-sampling analysis workflow to be implemented
+* ✅ Part B repeated-sampling workflow completed across 480 conditions
+* ✅ Full CHTC run completed with 5,000 repetitions per condition
+* ✅ Combined results and completed Excel overview added
+* ⏳ Interpretation of bias, variability, and usable-fit rates under review
 
 ---
 
@@ -249,6 +281,17 @@ mediation_211_analysis.qmd
 
 Simulation summary and validation files are stored in the `results/` directory.
 
+### Completed Part B Study
+
+Use the files in [`part_b_480/`](part_b_480/README.md), which preserve the scripts and submit settings used for the completed run. The CHTC configuration uses the working container and an external R-library archive; those dependencies are documented in that folder.
+
+To inspect the existing combined results locally in R:
+
+```r
+results <- read.csv("results/part_b_480/simulation_summary_480.csv")
+head(results)
+```
+
 ---
 
 ## Software and Tools
@@ -267,14 +310,12 @@ Simulation summary and validation files are stored in the `results/` directory.
 
 ## Next Steps
 
-The population-generation, sampling, and single-sample analysis components of the 2-1-1 mediation simulation are now in place.
+The Part B population-generation, repeated-sampling, and CHTC execution stages are complete.
 
 The next steps are to:
 
-* Convert the single-sample analysis workflow into a reusable analysis function.
-* Repeatedly draw and analyze samples from a single population condition.
-* Compare classroom-average regression and wide-format SEM estimates of the between-classroom `b` effect.
-* Integrate repeated sampling and model estimation across the 160 population conditions and three sample sizes.
-* Scale the full simulation through CHTC.
-* Evaluate parameter recovery, bias, and model convergence.
+* Review the generating model and the conditional ICC definition with the advisor.
+* Compare parameter recovery and variability across the 480 conditions.
+* Report usable-fit rates alongside the latent-model estimates.
+* Investigate the remaining bias and instability in low-ICC conditions.
 * Summarize and interpret results for the capstone manuscript.

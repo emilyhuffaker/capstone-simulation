@@ -1,0 +1,14 @@
+container_image = /home/ehuffaker/capstone_simulation/latentvariable_across_24cond_parallel/latentvariable_across_24cond_parallel.sif
+executable = run_part_b.sh
+transfer_input_files = part_b_functions.R, part_b_run.R, /home/ehuffaker/part_b_chtc/part_b_Rlibs.tar.gz
+should_transfer_files = YES
+when_to_transfer_output = ON_EXIT
+request_cpus = 1
+request_memory = 4GB
+request_disk = 8GB
+arguments = $(population) 5000 full
+batch_name = part_b_480_full
+log = logs/full_$(Cluster).log
+output = logs/full_$(Cluster)_$(Process).out
+error = logs/full_$(Cluster)_$(Process).err
+queue population from populations.txt
