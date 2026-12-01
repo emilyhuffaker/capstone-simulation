@@ -11,11 +11,11 @@
 
 This repository contains code, CHTC submission files, and simulation results from my master's capstone project under the supervision of Dr. Markus Brauer at the University of Wisconsin–Madison.
 
-The broader goal of this project is to investigate the statistical properties of 2-1-1 multilevel mediation models using Monte Carlo simulation in R. The project has progressed from introductory correlation and latent-variable simulations to a completed Part B repeated-sampling study across 480 conditions, with 5,000 repetitions per condition.
+The broader goal of this project is to investigate the statistical properties of 2-1-1 multilevel mediation models using Monte Carlo simulation in R. The project has progressed from introductory correlation and latent-variable simulations to a completed Part B repeated-sampling study across 480 conditions. The reviewed run attempted 1,000 repetitions per condition, producing 480,000 sampled datasets.
 
 Simulations are run using R and the University of Wisconsin Center for High Throughput Computing (CHTC), which allows computationally intensive simulation conditions to be distributed across separate jobs.
 
-The latest Part B scripts are in [`part_b_480/`](part_b_480/README.md). The completed [CSV summary](results/part_b_480/simulation_summary_480.csv) and [Excel overview](results/part_b_480/Simulation_Overview_480_completed.xlsx) are in `results/part_b_480/`. Interpretation is under review, including bias and variability in the low-ICC conditions.
+The reviewed Part B scripts and results are in [`multilevel_mediation/`](multilevel_mediation/README.md). The completed [CSV summary](multilevel_mediation/results/simulation_summary_480.csv), [fit diagnostics](multilevel_mediation/results/diagnostics_480.csv), and [results review](multilevel_mediation/results/Part_B_480_Results_Review.md) document substantial bias reduction, with important limitations in low-ICC conditions. Results figures are included below and saved in [`multilevel_mediation/figures/`](multilevel_mediation/figures/).
 
 ---
 
@@ -124,15 +124,55 @@ The latest study retains the fixed within-classroom slope structure and uses a r
 | Mediator ICC input | .05, .10, .20, .30 |
 | Sampled classrooms | 50, 100, 200 |
 
-There are 160 generating populations of 100,000 classrooms, with five students per classroom. Each population is sampled at all three classroom sample sizes. The completed run used 5,000 repetitions for each of the 480 combinations, producing 2,400,000 sampled datasets. Each dataset was analyzed with classroom-average regression and a wide-format latent-variable model.
+There are 160 generating populations of 100,000 classrooms, with five students per classroom. Each population is sampled at all three classroom sample sizes. The reviewed run attempted 1,000 repetitions for each of the 480 combinations, producing 480,000 sampled datasets. Each dataset was analyzed with classroom-average regression and a wide-format latent-variable model. The work was distributed across 160 CHTC jobs, each covering one population and all three sample sizes.
 
 The grade equation uses students' deviations from the true classroom support score. The latent model includes paired residual covariances between each student's support and grade scores, equal residual variances within score type, and loadings fixed at 1. Models are fitted with `std.lv = FALSE`; standardized estimates are extracted from the same fits using `Std.all`.
 
-The results include means and empirical SDs for the regression estimate of `b` and for latent-model `a`, `b`, and `ab` in raw and standardized units. Fit counts are retained in the CSV. Latent-model averages use only fits that converge, pass the post-fit admissibility check, and return finite estimates.
+The results include means and empirical SDs for the regression estimate of `b` and for latent-model `a`, `b`, and `ab` in raw and standardized units. Fit counts are published separately in [`diagnostics_480.csv`](multilevel_mediation/results/diagnostics_480.csv). Latent-model averages use only fits that converge, pass the post-fit admissibility check, and return finite estimates. Each condition has 1,000 attempts; the number of accepted coefficients can be smaller.
 
 The ICC inputs describe variation after accounting for experimental condition. Adding the condition effects changes the overall, unconditional ICCs. The completed results do not establish unbiasedness in every condition: some low-ICC settings retain substantial bias and variability.
 
-See [`part_b_480/README.md`](part_b_480/README.md) for the generating equations, fit rules, environment requirements, and run instructions.
+See [`multilevel_mediation/README.md`](multilevel_mediation/README.md) for the generating equations, fit rules, environment requirements, and run instructions.
+
+#### Reviewed Results: Bias Reduction
+
+For each condition, bias is the difference between its mean estimated unstandardized `b` and the known generating `b`. Mean absolute bias averages the absolute values of these condition-level differences, giving each condition equal weight.
+
+| Mediator ICC | Regression: mean absolute bias | Lavaan: mean absolute bias | Reduction |
+| --- | --- | --- | --- |
+| 0.05 | 0.262 | 0.071 | 72.9% |
+| 0.10 | 0.211 | 0.046 | 78.4% |
+| 0.20 | 0.148 | 0.017 | 88.2% |
+| 0.30 | 0.106 | 0.008 | 92.1% |
+| **All conditions** | **0.182** | **0.036** | **80.4%** |
+
+The reported latent mean was closer to the generating `b` in all 384 conditions where `b` and `f` differed. In the 96 conditions where `b = f`, the aggregation-bias mechanism is absent, and classroom-average regression already has little bias.
+
+![Mean absolute bias in unstandardized b for classroom-average regression and lavaan across four mediator ICC settings.](multilevel_mediation/figures/bias_by_icc.png)
+
+*Figure 1. Each ICC summarizes 120 conditions across classroom sample sizes of 50, 100, and 200. Latent means are conditional on fit acceptance; classroom-average regression uses all 1,000 samples per condition.*
+
+Recovery was strongest at higher ICCs and larger classroom samples. With 200 classrooms, latent mean absolute bias was .008 at ICC = .20 and .005 at ICC = .30. Improvement was not uniform: at ICC = .05, mean absolute bias was .059, .062, and .092 for 50, 100, and 200 classrooms, respectively. Some individual low-ICC conditions retained substantial discrepancies from the generating `b`.
+
+#### Reviewed Results: Fit Acceptance and Variability
+
+Of the 480,000 attempted latent fits, 457,154 (95.2%) were accepted. The exclusions comprised 2,965 nonconverged fits and 19,881 converged fits that failed the post-fit admissibility check. The diagnostics recorded zero caught fitting errors.
+
+| Sampled classrooms | Accepted latent fits / attempts | Retained |
+| --- | --- | --- |
+| 50 | 144,484 / 160,000 | 90.3% |
+| 100 | 154,155 / 160,000 | 96.3% |
+| 200 | 158,515 / 160,000 | 99.1% |
+
+Only 157 of the 480 conditions retained all 1,000 coefficients. The remaining 323 conditions use fewer accepted estimates, with a minimum of 696. These rows should be interpreted as conditional summaries, with their fit counts reported alongside the parameter estimates.
+
+![Heatmaps of accepted latent fits and the ratio of latent to classroom-average regression RMSE across ICC and sample-size settings.](multilevel_mediation/figures/fit_acceptance_and_error.png)
+
+*Figure 2. Each cell summarizes 40 conditions. Panel A shows the proportion of attempted latent fits retained. Panel B divides the mean condition-level RMSE for lavaan by the corresponding mean for regression: ratios below 1 favor lavaan, and ratios above 1 favor regression. RMSE includes bias and variability. Latent summaries use accepted fits; regression uses all samples.*
+
+Bias reduction came with greater variability, especially at low ICCs. Across all conditions, the mean condition-level RMSE was .469 for the retained latent estimates and .226 for classroom-average regression. With 200 classrooms, RMSE favored lavaan at ICC = .20 (.133 versus .171) and ICC = .30 (.092 versus .129). These comparisons inherit the methods' different fit-retention subsets.
+
+The completed run supports substantial bias reduction, with the strongest recovery in higher-ICC settings. It does not establish unbiasedness in every condition. This mediation study extends the latent-covariate principle of Lüdtke et al. (2008); its `b` results are not a literal numerical replication of their contextual-effect table.
 
 ---
 
@@ -142,10 +182,13 @@ See [`part_b_480/README.md`](part_b_480/README.md) for the generating equations,
 | --- | --- |
 | [`early_exercises/`](early_exercises/) | Introductory correlation and latent-variable scripts, notebooks, and CHTC configuration files |
 | [`mediation_211/`](mediation_211/) | Earlier population-generation, sampling, and individual-sample mediation analysis |
-| [`part_b_480/`](part_b_480/README.md) | Scripts and submit files used for the completed 480-condition study |
+| [`part_b_480/`](part_b_480/README.md) | Earlier Part B study files retained for reference |
+| [`multilevel_mediation/`](multilevel_mediation/README.md) | Scripts, CHTC configuration, validation notebook, and saved-results analysis for the reviewed 480-condition run |
 | [`results/early_exercises/`](results/early_exercises/) | Saved correlation and latent-variable summaries |
 | [`results/mediation_211/`](results/mediation_211/) | Earlier mediation previews, validation files, and analysis results |
-| [`results/part_b_480/`](results/part_b_480/) | Completed Part B CSV summary and Excel overview |
+| [`results/part_b_480/`](results/part_b_480/) | Earlier Part B outputs, including the previous Excel overview |
+| [`multilevel_mediation/results/`](multilevel_mediation/results/) | Reviewed CSV summary, fit diagnostics, and results interpretation |
+| [`multilevel_mediation/figures/`](multilevel_mediation/figures/) | Results figures for this README and the capstone presentation |
 
 Open `Capstone-Simulation.Rproj` from the repository root for local work.
 
@@ -166,9 +209,10 @@ Open `Capstone-Simulation.Rproj` from the repository root for local work.
 * ✅ Wide-format latent-variable SEM implemented in `lavaan`
 * ✅ Initial N = 200 diagnostic model successfully converged
 * ✅ Part B repeated-sampling workflow completed across 480 conditions
-* ✅ Full CHTC run completed with 5,000 repetitions per condition
-* ✅ Combined results and completed Excel overview added
-* ⏳ Interpretation of bias, variability, and usable-fit rates under review
+* ✅ Reviewed CHTC run completed with 1,000 attempted repetitions per condition
+* ✅ Combined 480-row results and fit diagnostics reviewed
+* ✅ Bias, variability, and fit-acceptance findings summarized
+* ✅ Results figures prepared for the README and presentation
 
 ---
 
@@ -208,13 +252,27 @@ These earlier scripts generate large populations; reorganizing the repository do
 
 ### Completed Part B Study
 
-Use the files in [`part_b_480/`](part_b_480/README.md), which preserve the scripts and submit settings used for the completed run. The CHTC configuration uses the working container and an external R-library archive; those dependencies are documented in that folder.
+Use the files in [`multilevel_mediation/`](multilevel_mediation/README.md), which preserve the scripts and submit settings used for the reviewed run. The CHTC configuration uses the working container and an external R-library archive; those dependencies are documented in that folder. The complete simulation is intended for CHTC; reviewing the saved results locally does not require rerunning it.
 
 To inspect the existing combined results locally in R:
 
 ```r
-results <- read.csv("results/part_b_480/simulation_summary_480.csv")
+results <- read.csv("multilevel_mediation/results/simulation_summary_480.csv",
+                    check.names = FALSE)
+diagnostics <- read.csv("multilevel_mediation/results/diagnostics_480.csv")
 head(results)
+```
+
+To recalculate the reported summaries from the saved CSVs, without fitting any models:
+
+```bash
+Rscript multilevel_mediation/analyze_results.R
+```
+
+The figures can be regenerated from those same CSVs with Python, NumPy, and Matplotlib:
+
+```bash
+python3 multilevel_mediation/plot_results.py
 ```
 
 ---
@@ -230,17 +288,17 @@ head(results)
 * Quarto
 * Git
 * GitHub
+* Python, NumPy, and Matplotlib (results figures)
 
 ---
 
 ## Next Steps
 
-The Part B population-generation, repeated-sampling, and CHTC execution stages are complete.
+The Part B population-generation, repeated-sampling, CHTC execution, and review of the reported results are complete for the 1,000-repetition run.
 
 The next steps are to:
 
-* Review the generating model and the conditional ICC definition with the advisor.
-* Compare parameter recovery and variability across the 480 conditions.
-* Report usable-fit rates alongside the latent-model estimates.
-* Investigate the remaining bias and instability in low-ICC conditions.
-* Summarize and interpret results for the capstone manuscript.
+* Complete the capstone presentation using the reviewed results and figures.
+* Develop the Methods and Results sections for the capstone manuscript.
+* Present fit-acceptance rates, estimator variability, and low-ICC limitations alongside bias reduction.
+* Finalize the interpretation and discussion with the advisor.
