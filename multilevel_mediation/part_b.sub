@@ -1,0 +1,36 @@
+# Upload Part_B_480_CHTC.zip to ap2002, unzip it, and enter this folder.
+# One-time setup in this folder:
+#   mkdir -p logs
+#   chmod +x run_job.sh
+#   cp /home/ehuffaker/part_b_chtc/part_b_Rlibs.tar.gz .
+#
+# First submit ONE software-check job (no simulation):
+#   condor_submit part_b.sub -append "arguments = 0 check" -queue 1
+# Read its .out/.err files in logs; require CHTC_CHECK_OK before proceeding.
+# Then submit the full study:
+#   condor_submit part_b.sub -queue 160
+# After every job finishes successfully:
+#   bash run_job.sh combine
+# The final CSV is part_b_480/simulation_summary_480.csv (480 rows x 22 columns).
+# No queue command is included here, so the command line selects 1 or 160 jobs.
+#
+# These paths are from your previously reported CHTC setup. If you moved the
+# image, update container_image here and container_path in run_job.sh together.
+universe = container
+container_image = /home/ehuffaker/capstone_simulation/latentvariable_across_24cond_parallel/latentvariable_across_24cond_parallel.sif
+executable = run_job.sh
+arguments = $(Process)
+
+should_transfer_files = YES
+when_to_transfer_output = ON_EXIT
+transfer_input_files = Part_B_480.R, part_b_Rlibs.tar.gz
+transfer_output_files = result_$(Process).tar.gz
+
+output = logs/part_b_$(Cluster)_$(Process).out
+error = logs/part_b_$(Cluster)_$(Process).err
+log = logs/part_b_$(Cluster).log
+
+request_cpus = 1
+request_memory = 4GB
+request_disk = 10GB
+notification = Never

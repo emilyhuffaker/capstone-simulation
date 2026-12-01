@@ -1,0 +1,508 @@
+---
+title: "2-1-1 Mediation Analysis - Part B"
+author: "Markus Brauer & Emily Huffaker"
+date: today
+format:
+  html:
+    toc: true
+    toc_depth: 3
+    embed-resources: true
+editor_options:
+  chunk_output_type: console
+---
+
+# Part B — Classroom learning support and grades
+
+Students rate classroom learning support using an item such as “Students in this classroom can get help when they need it.” Classrooms with stronger support may have higher grades. Within a classroom, students who struggle may rate support highly because they use it more.
+
+## Generate the scores
+
+The simulation follows the data-generating model in Lüdtke et al. (2008, Equations 9–11). The slope `b` links the true classroom scores, and `f` links the student deviations within a classroom.
+
+```{r}
+#| message: false
+library(lavaan)
+
+n <- 5                    # sampled students per classroom
+p <- 50000                # classrooms in the demonstration
+b <- .50                  # true slope between classrooms
+f <- -.50                 # true slope within classrooms
+ICC_u <- .05              # predictor ICC target (.05, .10, .20 or .30)
+ICC_g <- .20              # grade ICC target (Ludtke et al., p. 211)
+
+make_data <- function(p, n, b, f, ICC_u, ICC_g) {
+  d <- 1                  # loading for support
+  e <- 1                  # loading for grades
+
+  # Give each score total variance 1. ICC is the share between classrooms.
+  # rnorm needs SDs, so take the square roots of the variances.
+  sd_class_u <- sqrt(ICC_u)
+  sd_student_u <- sqrt(1 - ICC_u)
+  # b and f already contribute variance to grades. Fill in the remainder.
+  sd_class_g <- sqrt(ICC_g - b^2 * ICC_u)
+  sd_student_g <- sqrt(1 - ICC_g - f^2 * (1 - ICC_u))
+
+  d1 <- data.frame(class_id = rep(seq_len(p), each = n),
+                   student_num = rep(seq_len(n), times = p),
+                   class_error_g = rep(rnorm(p, sd = sd_class_g), each = n),
+                   class_u_score = rep(rnorm(p, sd = sd_class_u), each = n),
+                   st_u_error = rnorm(n*p, sd = sd_student_u),
+                   st_g_error = rnorm(n*p, sd = sd_student_g))
+
+  d1 <- within(d1, class_g_score <- b*class_u_score + class_error_g)
+  d1 <- within(d1, st_u_score <- d*class_u_score + st_u_error)
+  # st_u_error is the student's deviation from the true classroom score.
+  # It enters both scores. st_g_error is separate, unexplained grade variation.
+  d1 <- within(d1, st_g_score <- e*class_g_score + f*st_u_error + st_g_error)
+
+  # The observed classroom mean and centered score are used in analysis.
+  d1$u_cl_means <- ave(d1$st_u_score, d1$class_id)
+  d1$st_u_score_c <- d1$st_u_score - d1$u_cl_means
+  return(d1)
+}
+
+make_wide <- function(d1, n) {
+  # One row per classroom, with one support score and grade per student.
+  d1_wide <- reshape(d1[c("class_id", "student_num", "st_u_score", "st_g_score")],
+                     idvar = "class_id", timevar = "student_num",
+                     direction = "wide", sep = "")
+  d1_wide$u_total <- rowMeans(d1_wide[paste0("st_u_score", seq_len(n))])
+  d1_wide$g_total <- rowMeans(d1_wide[paste0("st_g_score", seq_len(n))])
+  return(d1_wide)
+}
+```
+
+st_u_error - adding random error at the student level. line 56 is the data analytic technique instead of data generation??
+
+## Regress classroom averages
+
+```{r}
+set.seed(1329)
+d1 <- make_data(p, n, b, f, ICC_u, ICC_g)
+d1_wide <- make_wide(d1, n)
+m11 <- lm(g_total ~ u_total, data = d1_wide)
+print(c(true_b = b, classroom_average_b = coef(m11)[["u_total"]]))
+```
+
+The mean of `st_u_error` across the five sampled students can differ from zero. It shifts the support average directly and the grade average by `f` times as much, pulling the estimated slope toward `f`. In the original grade equation, the sample-centered deviations `st_u_score_c` sum to zero within each sampled class, so their contribution disappears from the grade average.
+
+## Measure the ICCs and compare settings
+
+The reference ICCs come from the original Part B with seed 1329, 500,000 classrooms, and its original SDs of 1. The grade specifications use either the latent classroom score or the observed sample mean as the between-classroom predictor.
+
+```{r}
+score_icc <- function(score, class_id, n) {
+  var_within <- mean(tapply(score, class_id, var))
+  # Subtract the sampling variance of an average of n students.
+  var_between <- var(tapply(score, class_id, mean)) - var_within/n
+  return(var_between/(var_between + var_within))
+}
+
+original_ICCs <- c(support = .500888,
+                   grade_latent_random = .241015,
+                   grade_latent_fixed = .376375,
+                   grade_sample_mean_fixed = .386533)
+print(round(original_ICCs, 3))
+
+checks <- expand.grid(f = c(.90, -.50), target_ICC_u = c(.05, .10, .20, .30))
+checks$true_b <- b
+checks$ICC_u <- NA_real_
+checks$ICC_g <- NA_real_
+checks$expected_b <- NA_real_
+checks$estimated_b <- NA_real_
+for (i in seq_len(nrow(checks))) {
+  f_test <- checks$f[i]
+  ICC_test <- checks$target_ICC_u[i]
+  set.seed(1329)             # reuse the random draws across settings
+  d_test <- make_data(p, n, b, f_test, ICC_test, ICC_g)
+  m_test <- lm(g_total ~ u_total, data = make_wide(d_test, n))
+  checks$ICC_u[i] <- score_icc(d_test$st_u_score, d_test$class_id, n)
+  checks$ICC_g[i] <- score_icc(d_test$st_g_score, d_test$class_id, n)
+  # The mean's reliability determines the weights on b and f.
+  reliability <- ICC_test/(ICC_test + (1 - ICC_test)/n)
+  checks$expected_b[i] <- reliability*b + (1 - reliability)*f_test
+  checks$estimated_b[i] <- coef(m_test)[["u_total"]]
+}
+print(checks, digits = 4, row.names = FALSE)
+```
+#find original ICC determination** 
+#look at results of Luedtke more
+#run smaller samples to find where the bias is reduced the most. 
+
+## Check one published Study 1 condition
+
+Table 1A in Lüdtke et al. (2008) reports the relative bias of the contextual effect, `b - f`. This check uses 1,500 datasets of 500 classrooms with five students each, a support ICC of .05, and a grade ICC of .20. The generating slopes are `b = .70` and `f = .20`.
+
+```{r}
+set.seed(2008)
+paper_estimates <- replicate(1500, {
+  d_paper <- make_data(p = 500, n = 5, b = .70, f = .20, ICC_u = .05, ICC_g = .20)
+  m_between <- lm(g_total ~ u_total, data = make_wide(d_paper, n = 5))
+  m_within <- lm(st_g_score ~ st_u_score_c + u_cl_means, data = d_paper)
+  c(b = coef(m_between)[["u_total"]], f = coef(m_within)[["st_u_score_c"]])
+})
+mean_b <- mean(paper_estimates["b", ])
+mean_f <- mean(paper_estimates["f", ])
+true_context <- .70 - .20
+bias_context_pct <- 100 * ((mean_b - mean_f) - true_context)/true_context
+print(round(c(true_b = .70, mean_b = mean_b, true_f = .20, mean_f = mean_f,
+              contextual_bias_pct = bias_context_pct,
+              published_contextual_bias_pct = -79.2), 3))
+```
+
+## Plot the generating slopes
+
+The paper check uses a fixed within-classroom slope. In this extension, each classroom gets its own multiplier on `st_u_error`. The histogram shows the slopes used to generate the grades.
+
+```{r}
+set.seed(13559)
+individual_slopes <- rnorm(p, mean = f, sd = 1)
+d_slopes <- d1
+d_slopes$class_slope <- rep(individual_slopes, each = n)
+d_slopes <- within(d_slopes,
+  st_g_score <- class_g_score + class_slope*st_u_error + st_g_error)
+hist(individual_slopes, breaks = 40, main = "True within-classroom slopes",
+     xlab = "Generating slope (one per classroom)")
+abline(v = f, col = "red", lwd = 2)
+print(c(number_of_slopes = length(individual_slopes),
+        mean_slope = mean(individual_slopes), sd_slopes = sd(individual_slopes)))
+# The extra within-classroom variation lowers the grade ICC in this extension.
+print(c(random_slope_ICC_u = score_icc(d_slopes$st_u_score, d_slopes$class_id, n),
+        random_slope_ICC_g = score_icc(d_slopes$st_g_score, d_slopes$class_id, n)))
+```
+
+## Estimate b with the wide latent model
+
+The latent model uses the five-student data with a fixed slope. Different students share the classroom scores. The same student’s two scores also share `st_u_error`, which is captured by the paired residual covariances. Equal residual variances within each set of indicators make the five paired residual correlations equal.
+
+```{r}
+# In the population, Cov(support1, grade2) = b * Cov(support1, support2).
+lavaan_model <- '
+  support_latent =~ 1*st_u_score1 + 1*st_u_score2 + 1*st_u_score3 +
+                  1*st_u_score4 + 1*st_u_score5
+  grade_latent =~ 1*st_g_score1 + 1*st_g_score2 + 1*st_g_score3 +
+                1*st_g_score4 + 1*st_g_score5
+  grade_latent ~ bx*support_latent
+
+  st_u_score1 ~~ vu*st_u_score1
+  st_u_score2 ~~ vu*st_u_score2
+  st_u_score3 ~~ vu*st_u_score3
+  st_u_score4 ~~ vu*st_u_score4
+  st_u_score5 ~~ vu*st_u_score5
+  st_g_score1 ~~ vg*st_g_score1
+  st_g_score2 ~~ vg*st_g_score2
+  st_g_score3 ~~ vg*st_g_score3
+  st_g_score4 ~~ vg*st_g_score4
+  st_g_score5 ~~ vg*st_g_score5
+  st_u_score1 ~~ paired*st_g_score1
+  st_u_score2 ~~ paired*st_g_score2
+  st_u_score3 ~~ paired*st_g_score3
+  st_u_score4 ~~ paired*st_g_score4
+  st_u_score5 ~~ paired*st_g_score5
+'
+fit <- sem(lavaan_model, data = d1_wide)
+# Compare the unstandardized Estimate for bx with the generating value of b.
+print(c(true_b = b, classroom_average_b = coef(m11)[["u_total"]],
+        latent_b = coef(fit)[["bx"]]))
+# summary(fit, standardized = TRUE)  # Full output if needed
+```
+
+# next steps: cfreate a pop with spec values, then run our simulations, draw from the pop a subset of classrooms - repeatedly, analyze them with the old method and with new method, show old method produces biased and old method produces unbiased. (e 1000, 200 classrooms) in each sample, we will compute the between classroom effect with new method. It will not be .5 but across 1000 samples of 200 classrooms the avg should be .5. Then change setting in the pop and do the same thing again. Do this many, many times. change ICC, change the different values. add condition variable. Change path a and path b.
+
+
+# this is what I ran on my computer that took 6 hours to run - I switched to the CHTC to run the full 5000 and that can be found in the "part b" folder as I needed to create an apptainer as well. 
+```{r}
+repetitions <- 100  # use 5000 for the full study
+P <- 100000        # classrooms in each population
+
+settings <- expand.grid(
+  a = c(.2, .5),
+  cprime = c(0, .5),
+  b = c(.2, .5),
+  d = c(.4, .8),
+  e = c(.4, .8),
+  f = c(-.2, 0, .2, .5, .8),
+  ICC_u = ICC_u,
+  ICC_g = ICC_g
+)
+
+# Add condition to your existing analysis model.
+model <- paste(lavaan_model,
+               "support_latent ~ cond",
+               "grade_latent ~ cond", sep = "\n")
+
+dir.create("part_b_sampling", showWarnings = FALSE)
+simulation_summary <- data.frame()
+
+for (i in seq_len(nrow(settings))) {
+  z <- settings[i, ]
+  set.seed(2026 + i)
+
+  # Use your existing generator and its existing error-SD formulas.
+  pop <- make_data(
+    p = P, n = n, b = z$b, f = z$f,
+    ICC_u = z$ICC_u, ICC_g = z$ICC_g
+  )
+
+  pop$cond <- rep(
+    sample(rep(c(-1, 1), each = P / 2)),
+    each = n
+  )
+
+  # Add the requested effects, retaining the errors already generated.
+  pop <- within(pop, {
+    class_u_score <- z$a * cond + class_u_score
+    class_g_score <- z$cprime * cond +
+      z$b * class_u_score + class_error_g
+    st_u_score <- z$d * class_u_score + st_u_error
+    st_g_score <- z$e * class_g_score +
+      z$f * st_u_error + st_g_error
+  })
+
+  pop <- pop[c(
+    "class_id", "student_num", "cond",
+    "class_u_score", "class_g_score",
+    "st_u_score", "st_g_score"
+  )]
+
+  saveRDS(pop, paste0("part_b_sampling/population_", i, ".rds"))
+
+  wide <- make_wide(pop, n)
+  wide$cond <- pop$cond[match(wide$class_id, pop$class_id)]
+
+  for (size in c(50, 100, 200)) {
+    message("Population ", i, "/", nrow(settings),
+            ": ", size, " classrooms")
+
+    estimates <- replicate(repetitions, {
+      # Sample classrooms, keeping all five students together.
+      s <- wide[sample.int(nrow(wide), size), , drop = FALSE]
+
+      old <- lm(g_total ~ u_total + cond, data = s)
+      new <- tryCatch(
+        sem(model, data = s, std.lv = FALSE, se = "none"),
+        error = function(e) NULL
+      )
+
+      usable <- !is.null(new) &&
+        isTRUE(lavInspect(new, "converged")) &&
+        isTRUE(lavInspect(new, "post.check"))
+
+      c(
+        old = coef(old)[["u_total"]],
+        latent = if (usable) coef(new)[["bx"]] else NA_real_
+      )
+    })
+
+    # Convert coefficients to the generating b's units.
+    estimates <- estimates * z$d / z$e
+    kept <- rowSums(is.finite(estimates))
+
+    current <- data.frame(
+      z,
+      population = i,
+      classrooms = size,
+      method = rownames(estimates),
+      mean_b = rowMeans(estimates, na.rm = TRUE),
+      mcse = apply(estimates, 1, sd, na.rm = TRUE) / sqrt(kept),
+      usable_fits = kept,
+      attempted_fits = repetitions,
+      row.names = NULL
+    )
+    current$bias <- current$mean_b - z$b
+
+    simulation_summary <- rbind(simulation_summary, current)
+
+    saveRDS(
+      estimates,
+      paste0("part_b_sampling/sample_estimates_", i, "_", size, ".rds")
+    )
+  }
+}
+
+write.csv(
+  simulation_summary,
+  "part_b_sampling/simulation_summary.csv",
+  row.names = FALSE
+)
+
+head(simulation_summary[c(
+  "population", "classrooms", "method",
+  "b", "mean_b", "bias", "mcse", "usable_fits"
+)])
+```
+
+```{r}
+ranked_results <- simulation_summary
+
+ranked_results$usable_percent <- 100 *
+  ranked_results$usable_fits / ranked_results$attempted_fits
+
+columns <- c(
+  "population", "classrooms", "a", "cprime", "b", "d", "e", "f",
+  "mean_b", "bias", "mcse", "usable_percent"
+)
+
+for (method_name in c("old", "latent")) {
+  results <- ranked_results[
+    ranked_results$method == method_name, ]
+
+  cat("\n", method_name, ": SMALLEST absolute bias\n")
+  print(
+    head(results[order(abs(results$bias)), columns], 5),
+    row.names = FALSE, digits = 3
+  )
+
+  cat("\n", method_name, ": LARGEST absolute bias\n")
+  print(
+    head(results[order(abs(results$bias), decreasing = TRUE), columns], 5),
+    row.names = FALSE, digits = 3
+  )
+}
+```
+
+# Lavaan model
+```{r}
+set.seed(1329)
+n <- 5
+p <- 500000
+b <- .5
+d <- 1
+f <- -.9
+
+d1 <- data.frame(
+  class_id = rep(seq_len(p), each = n),
+  student_num = rep(seq_len(n), times = p),
+  class_u_score = rep(rnorm(p, sd = 1), each = n),
+  class_error_g = rep(rnorm(p, sd = 1), each = n),
+  class_r_slope = rep(rnorm(p, sd = 1), each = n),
+  student_error_u = rnorm(n*p, sd = 1),
+  student_error_g = rnorm(n*p, sd = 1)
+)
+
+d1$st_u_score <- d*d1$class_u_score + d1$student_error_u
+d1$class_g_score <- b*d1$class_u_score + d1$class_error_g
+
+e <- 1
+
+d1$st_g_score_Luedtke3 <- e*d1$class_g_score +
+  (f + d1$class_r_slope)*d1$student_error_u + d1$student_error_g
+
+d1$st_g_score_Luedtke4 <- e*d1$class_g_score +
+  f*d1$student_error_u + d1$student_error_g
+
+d1_wide <- reshape(
+  d1[c("class_id", "student_num", "st_u_score",
+       "st_g_score_Luedtke3", "st_g_score_Luedtke4")],
+  idvar = "class_id",
+  timevar = "student_num",
+  direction = "wide",
+  sep = ""
+)
+
+
+# Main comparison: fixed slope (Luedtke4)
+
+# Markus's model
+lavaan_model_Luedtke4 <- '
+  under_latent =~ st_u_score1 + st_u_score2 + st_u_score3 +
+                  st_u_score4 + st_u_score5
+  grade_latent =~ st_g_score_Luedtke41 + st_g_score_Luedtke42 +
+                  st_g_score_Luedtke43 + st_g_score_Luedtke44 +
+                  st_g_score_Luedtke45
+  grade_latent ~ bx*under_latent
+'
+
+fit_Luedtke4_original_check <- sem(
+  lavaan_model_Luedtke4, data = d1_wide, std.lv = FALSE, se = "none"
+)
+print(summary(fit_Luedtke4_original_check))
+
+# Emily's model
+model_Luedtke4_paired <- '
+  under_latent =~ st_u_score1 + st_u_score2 + st_u_score3 +
+                  st_u_score4 + st_u_score5
+  grade_latent =~ st_g_score_Luedtke41 + st_g_score_Luedtke42 +
+                  st_g_score_Luedtke43 + st_g_score_Luedtke44 +
+                  st_g_score_Luedtke45
+  grade_latent ~ bx*under_latent
+
+  st_u_score1 ~~ paired*st_g_score_Luedtke41
+  st_u_score2 ~~ paired*st_g_score_Luedtke42
+  st_u_score3 ~~ paired*st_g_score_Luedtke43
+  st_u_score4 ~~ paired*st_g_score_Luedtke44
+  st_u_score5 ~~ paired*st_g_score_Luedtke45
+'
+
+fit_Luedtke4_paired <- sem(
+  model_Luedtke4_paired, data = d1_wide, std.lv = FALSE, se = "none"
+)
+print(summary(fit_Luedtke4_paired))
+
+# Compare b estimates
+print(c(
+  true_b = b,
+  original_b = coef(fit_Luedtke4_original_check)[["bx"]],
+  paired_b = coef(fit_Luedtke4_paired)[["bx"]]
+))
+
+
+# Additional comparison: random slopes (Luedtke3)
+
+# Markus's model
+lavaan_model_Luedtke3 <- '
+  under_latent =~ st_u_score1 + st_u_score2 + st_u_score3 +
+                  st_u_score4 + st_u_score5
+  grade_latent =~ st_g_score_Luedtke31 + st_g_score_Luedtke32 +
+                  st_g_score_Luedtke33 + st_g_score_Luedtke34 +
+                  st_g_score_Luedtke35
+  grade_latent ~ bx*under_latent
+'
+
+fit_Luedtke3_original_check <- sem(
+  lavaan_model_Luedtke3, data = d1_wide, std.lv = FALSE, se = "none"
+)
+print(summary(fit_Luedtke3_original_check))
+
+# Emily's model
+model_Luedtke3_paired <- '
+  under_latent =~ st_u_score1 + st_u_score2 + st_u_score3 +
+                  st_u_score4 + st_u_score5
+  grade_latent =~ st_g_score_Luedtke31 + st_g_score_Luedtke32 +
+                  st_g_score_Luedtke33 + st_g_score_Luedtke34 +
+                  st_g_score_Luedtke35
+  grade_latent ~ bx*under_latent
+
+  st_u_score1 ~~ paired*st_g_score_Luedtke31
+  st_u_score2 ~~ paired*st_g_score_Luedtke32
+  st_u_score3 ~~ paired*st_g_score_Luedtke33
+  st_u_score4 ~~ paired*st_g_score_Luedtke34
+  st_u_score5 ~~ paired*st_g_score_Luedtke35
+'
+
+fit_Luedtke3_paired <- sem(
+  model_Luedtke3_paired, data = d1_wide, std.lv = FALSE, se = "none"
+)
+```
+
+# summaries
+```{r}
+comparison <- rbind(
+  fixed_slope = c(
+    true_b = b,
+    original_b = coef(fit_Luedtke4_original_check)[["bx"]],
+    paired_b = coef(fit_Luedtke4_paired)[["bx"]]
+  ),
+  random_slopes = c(
+    true_b = b,
+    original_b = coef(fit_Luedtke3_original_check)[["bx"]],
+    paired_b = coef(fit_Luedtke3_paired)[["bx"]]
+  )
+)
+
+print(round(comparison, 3))
+```
+
+# next steps, need to find out if with the population and your lavaan model we eliminate the bias - should be fairly easy. assume for the moment that we are good. We found a model that eliminates the bias. (in wide format). next thing is to run the actual simulations. 
+
+may have skipped step, used entire pop & changed F and it worked still. next step is to run a mini simulation on my laptop. Say 4 poss combos of the population. Draw 30 samples each, 30 times. Draw larger samples (200 maybe) just to see if that works. instead of reps call it simulations. if that doesn't solve it, then we need to do detective work. 
